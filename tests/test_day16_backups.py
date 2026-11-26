@@ -99,8 +99,8 @@ def test_cli_backup_commands(prod, tmp_path, capsys):
 
 def test_live_limits_come_from_the_operator_file_and_never_default_larger(tmp_path):
     from discovery import live_publish as lp
-    # the shipped file holds the operator's latest approved numbers (2026-11-26: Posts, Companies and Runs 100; Shortlist 25)
-    assert lp.load_limits() == {"Shortlist": 25, "Posts": 100, "Companies": 100, "Runs": 100}
+    # the shipped file holds the operator's latest approved numbers (2026-11-26: Posts, Companies and Runs 500; Shortlist 25)
+    assert lp.load_limits() == {"Shortlist": 25, "Posts": 500, "Companies": 500, "Runs": 500}
     (tmp_path / "config").mkdir()
     assert lp.load_limits(tmp_path) == lp.DEFAULT_LIMITS                   # missing file
     (tmp_path / "config" / "live_publication.json").write_text("{not json", encoding="utf-8")
