@@ -188,7 +188,7 @@ def test_offline_acceptance_end_to_end(tmp_path, monkeypatch, no_network):
     assert all("employer-verified" not in r["Explanation"] or "not employer-verified" in r["Explanation"] for r in rows(live, "Posts"))
     assert not any("confirmed open" in r["Explanation"].lower() for r in rows(live, "Posts"))
     assert len(rows(live, "Runs")) == 1 and "no source was contacted" in rows(live, "Runs")[0]["Errors"]
-    assert "board_b (partial)" in rows(live, "Runs")[0]["Errors"] and "feed_bad (blocked)" in rows(live, "Runs")[0]["Errors"]
+    assert "board_b (partial" in rows(live, "Runs")[0]["Errors"] and "feed_bad (blocked" in rows(live, "Runs")[0]["Errors"]   # ", stale" once old
     first_session = session_id()
 
     # 2. Replay: nothing changes, no new batch.
@@ -263,7 +263,7 @@ def test_offline_acceptance_end_to_end(tmp_path, monkeypatch, no_network):
         assert len(ids) == len(set(ids)), tab
 
     # 7. With the shipped first-trial limits the next publication would be refused (no silent widening).
-    monkeypatch.setattr(lpub, "LIMITS", lpub.load_limits())
+    monkeypatch.setattr(lpub, "LIMITS", dict(lpub.DEFAULT_LIMITS))      # the first-trial numbers (Runs 2)
     shipped = lpub.make_plan(ROOT, dbp, new_session=True)
     assert any(v.startswith("Runs:") and "exceeds the approved maximum of 2" in v for v in shipped["violations"]), shipped["violations"]
 

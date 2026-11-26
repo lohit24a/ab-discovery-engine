@@ -19,6 +19,17 @@ from .ranking_preview import rank_all
 from .scoring import select_exploration
 
 RESTRICTED_SOURCES = ("jobspy_indeed", "jobspy_naukri", "jobspy_linkedin")
+
+
+def publishable_restricted_sources(policy_path=None):
+    """Restricted source ids whose policy allows Sheets publication (operator decision per provider). Their imported jobs are ranked and
+    listed on the same rules as every other job. An unreadable policy publishes none of them (fail closed)."""
+    from . import restricted_policy as rp
+    try:
+        policies = rp.load_policy(policy_path or rp.POLICY_PATH)
+    except rp.PolicyError:
+        return set()
+    return {f"jobspy_{name}" for name, p in policies.items() if p.allow_sheets_publication}
 LANE_LABEL = {"new_discovery": "new", "changed": "changed", "previously_unreviewed": "unreviewed", "uncertain_valuable": "uncertain"}
 
 
@@ -89,7 +100,8 @@ def build(conn, profile, ranking, *, as_of=None, history=None, upstream=None, wi
     history = session.load_history(conn) if history is None else history
     sl = profile.raw["shortlist"]
     current = None if new_session else current_session(conn)
-    restricted = {j["job_id"] for j in jobs if set(j["source_ids"]) & set(RESTRICTED_SOURCES)}
+    blocked = set(RESTRICTED_SOURCES) - publishable_restricted_sources()
+    restricted = {j["job_id"] for j in jobs if set(j["source_ids"]) & blocked}
     eligible = [r for r in jscored if r["id"] not in restricted]
     out = Shortlist(as_of=as_of.isoformat(), skipped_restricted=len(restricted))
     if current is not None:

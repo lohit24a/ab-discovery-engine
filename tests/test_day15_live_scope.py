@@ -92,7 +92,8 @@ def _inspection(posts=0, companies=0, runs=0):
     return {"tabs": tabs, "problems": []}
 
 
-def test_the_limits_flag_oversized_or_unsafe_plans(conn, world):
+def test_the_limits_flag_oversized_or_unsafe_plans(conn, world, monkeypatch):
+    monkeypatch.setattr(lpub, "LIMITS", dict(lpub.DEFAULT_LIMITS))        # the first-trial numbers, whatever the shipped file says today
     b = FakeBackend()
     report = live_sync(conn, b, stub_shortlist(world), dry_run=True)
     assert lpub.check_limits(report, _inspection(), 1) == []

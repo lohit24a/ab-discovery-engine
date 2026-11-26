@@ -119,7 +119,9 @@ def test_per_employer_cap_and_large_source_dominance(conn, profile, ranking):
     assert any("feashliaa" in r["sources"] for r in sl.jobs) or len(sl.jobs) == 20             # no source-specific exclusion
 
 
-def test_restricted_source_jobs_are_never_selected_or_published(conn, profile, ranking):
+def test_restricted_source_jobs_are_never_selected_or_published(conn, profile, ranking, monkeypatch):
+    # a provider whose policy blocks publication (the shipped policy now allows all three, so block them here)
+    monkeypatch.setattr(shortlist, "publishable_restricted_sources", lambda policy_path=None: set())
     job(conn, "Indeedco", "Associate Product Manager", source="jobspy_indeed", ext="x1")
     job(conn, "Fine Ltd", "Associate Product Manager")
     source_check(conn, "feashliaa")

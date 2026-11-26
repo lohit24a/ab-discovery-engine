@@ -441,6 +441,7 @@ def test_shipped_prefilter_config_loads_and_filters():
 
 
 def test_dry_run_cli_changes_nothing(conn, monkeypatch, capsys):
+    monkeypatch.setattr(fz, "STALE_AFTER", __import__("datetime").timedelta(days=36500))   # fixture dates are fixed; staleness is tested elsewhere
     run(conn, Feed([[row(1)]]))
     path = conn.execute("PRAGMA database_list").fetchone()[2]
     tables = ("companies", "jobs", "sightings", "runs", "source_checks", "status_events")

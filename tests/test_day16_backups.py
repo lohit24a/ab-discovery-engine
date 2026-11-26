@@ -99,7 +99,8 @@ def test_cli_backup_commands(prod, tmp_path, capsys):
 
 def test_live_limits_come_from_the_operator_file_and_never_default_larger(tmp_path):
     from discovery import live_publish as lp
-    assert lp.load_limits() == lp.DEFAULT_LIMITS                           # the shipped file holds the approved first-trial numbers
+    # the shipped file holds the operator's latest approved numbers (2026-11-26: Posts, Companies and Runs 100; Shortlist 25)
+    assert lp.load_limits() == {"Shortlist": 25, "Posts": 100, "Companies": 100, "Runs": 100}
     (tmp_path / "config").mkdir()
     assert lp.load_limits(tmp_path) == lp.DEFAULT_LIMITS                   # missing file
     (tmp_path / "config" / "live_publication.json").write_text("{not json", encoding="utf-8")
@@ -119,6 +120,9 @@ def _limits_root(tmp_path):
     from discovery import live_publish as lp
     (tmp_path / "config").mkdir()
     shutil.copy(lp.db.PROJECT_ROOT / "config" / "live_publication.json", tmp_path / "config" / "live_publication.json")
+    doc = __import__("json").loads((tmp_path / "config" / "live_publication.json").read_text(encoding="utf-8"))
+    doc["max_rows"], doc["changes"] = dict(lp.DEFAULT_LIMITS), []        # these tests are about the first-trial numbers
+    (tmp_path / "config" / "live_publication.json").write_text(__import__("json").dumps(doc), encoding="utf-8")
     return tmp_path
 
 

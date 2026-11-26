@@ -142,8 +142,8 @@ def load_policy(path=POLICY_PATH, run_override=None):
         base = _check_int(name, "base_requests_per_search", cfg["base_requests_per_search"], HARD_MAX_BASE_REQUESTS)
         if not cfg["requires_vpn"]:
             raise PolicyError(f"{name}.requires_vpn must stay true")
-        if cfg["allow_sheets_publication"]:
-            raise PolicyError(f"{name}.allow_sheets_publication must stay false until relevance rules are approved")
+        if cfg["allow_sheets_publication"] and not cfg["allow_import"]:
+            raise PolicyError(f"{name}.allow_sheets_publication needs allow_import (only imported jobs can be ranked and listed)")
         if cfg["allow_description_fetch"]:
             raise PolicyError(f"{name}.allow_description_fetch must stay false at this stage")
         if cfg["access_method"] != ACCESS_METHOD:
@@ -184,7 +184,7 @@ def load_policy(path=POLICY_PATH, run_override=None):
                                  request_budget=budget, max_duration_seconds=seconds, min_delay_seconds=delay,
                                  access_method=cfg["access_method"], requires_vpn=True,
                                  allow_description_fetch=False, allow_import=cfg["allow_import"],
-                                 allow_sheets_publication=False, retries_after_restriction=0)
+                                 allow_sheets_publication=cfg["allow_sheets_publication"], retries_after_restriction=0)
     return out
 
 
@@ -385,14 +385,15 @@ def plan_code(plan):
 
 
 def _pending_file(directory, plan):
-    return Path(directory) / f"{'-'.join(plan.sources)}.json"
+    prefix = "" if plan.action == "collect" else f"{plan.action}-"           # an import plan never replaces a pending collect plan
+    return Path(directory) / f"{prefix}{'-'.join(plan.sources)}.json"
 
 
 def save_pending(plan, override, *, directory=None, now=time.time):
     """Record a displayed plan awaiting the operator's chat approval. Replaces an older pending plan for the same sources."""
     directory = Path(directory or PENDING_DIR)
     directory.mkdir(parents=True, exist_ok=True)
-    record = {"code": plan_code(plan), "fingerprint": plan.fingerprint(), "sources": list(plan.sources),
+    record = {"code": plan_code(plan), "fingerprint": plan.fingerprint(), "sources": list(plan.sources), "action": plan.action,
               "override": override or {}, "created_at": now(), "expires_at": now() + PLAN_TTL_SECONDS}
     path = _pending_file(directory, plan)
     tmp = path.with_suffix(".part")
@@ -429,8 +430,8 @@ def authorize_from_chat(plan, override, code, *, directory=None, vpn_check=None,
     code = (code or "").strip().lower()
     if not re.fullmatch(r"[0-9a-f]{12}", code):
         raise AuthorizationError("approval needs the 12-character plan code shown with the plan")
-    if plan.action != "collect":
-        raise AuthorizationError("chat approval is only available for collection plans")
+    if plan.action not in ("collect", "import"):
+        raise AuthorizationError("chat approval is only available for collection and import plans")
     candidates = [(f, r) for f, r in pending_plans(directory) if r.get("code") == code]
     if len(candidates) != 1:
         raise AuthorizationError("no displayed plan awaits approval under that code (never shown, replaced, expired or already used)")
@@ -438,13 +439,16 @@ def authorize_from_chat(plan, override, code, *, directory=None, vpn_check=None,
     if now() > record.get("expires_at", 0):
         path.unlink(missing_ok=True)
         raise AuthorizationError("the displayed plan expired; ask for a new plan")
+    if record.get("action", "collect") != plan.action:
+        raise AuthorizationError("that code belongs to a different kind of plan (collect vs import); it was not used")
     if record.get("sources") != list(plan.sources):
         raise AuthorizationError("that code belongs to a different plan (other sources); it was not used")
     if record.get("fingerprint") != plan.fingerprint() or record.get("override") != (override or {}):
         path.unlink(missing_ok=True)
         raise AuthorizationError("the scope or policy changed since the plan was displayed; approval voided")
     from .network_guard import require_vpn
-    (vpn_check or require_vpn)()                    # raises NetworkGuardError; the pending plan stays unused
+    if plan.action == "collect":
+        (vpn_check or require_vpn)()                # raises NetworkGuardError; the pending plan stays unused (an import contacts no provider)
     try:
         os.replace(path, path.with_suffix(".consumed"))      # atomic: a second approval cannot find the plan
     except OSError as exc:

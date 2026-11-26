@@ -403,6 +403,7 @@ def test_yc_adapter_has_no_spreadsheet_code_and_live_stays_blocked():
 
 
 def test_dry_run_changes_nothing(conn, db_path, monkeypatch, tmp_path, capsys):
+    monkeypatch.setattr(yc, "STALE_AFTER", __import__("datetime").timedelta(days=36500))   # fixture dates are fixed; staleness is tested elsewhere
     run_import(conn, [rec(1)])
     tables = ("companies", "sightings", "runs", "source_checks", "jobs", "status_events", "verdicts")
     before = {t: [tuple(r) for r in conn.execute(f"SELECT * FROM {t}")] for t in tables}
@@ -417,6 +418,7 @@ def test_dry_run_changes_nothing(conn, db_path, monkeypatch, tmp_path, capsys):
 
 
 def test_dry_run_without_a_database_still_reports(monkeypatch, tmp_path, capsys):
+    monkeypatch.setattr(yc, "STALE_AFTER", __import__("datetime").timedelta(days=36500))   # fixture dates are fixed; staleness is tested elsewhere
     monkeypatch.setattr(cli, "PROJECT_ROOT", tmp_path)
     monkeypatch.setenv(db.DB_PATH_ENV, str(tmp_path / "missing.db"))
     assert cli.cmd_import_yc(argparse.Namespace(dry_run=True, apply=False), fetch=make_fetch([rec(1)])) == 0

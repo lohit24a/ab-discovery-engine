@@ -27,7 +27,7 @@ def profile():
     ("London, United Kingdom", "foreign_onsite", "incompatible"),
     ("", "unknown", "unknown"),
     ("India", "india_country_only", "plausible"),
-    ("Pune, Maharashtra, India", "india_other_city", "plausible"),
+    ("Pune, Maharashtra, India", "india_other_city", "incompatible"),
     ("Remote (United States or India)", "india_remote_explicit", "confirmed"),   # India is literally named as allowed
     ("Worldwide", "worldwide_remote", "plausible"),
     ("Remote - Banglore", "bengaluru", "confirmed"),
@@ -55,10 +55,12 @@ def test_foreign_only_is_incompatible_but_unknown_or_unqualified_remote_keeps_it
 
 def test_other_india_cities_follow_the_profile_decision(profile):
     raw = copy.deepcopy(profile.raw)
-    raw["location"]["other_india_cities"] = "incompatible"
-    strict = prof.build_profile(raw)
-    assert f.classify_location(["Pune, India"], strict).eligibility == "incompatible"
-    assert f.classify_location(["Pune, India"], profile).eligibility == "plausible"
+    raw["location"]["other_india_cities"] = "needs_review"
+    lenient = prof.build_profile(raw)
+    assert f.classify_location(["Pune, India"], lenient).eligibility == "plausible"
+    # operator decision 2026-11-26: Bengaluru or remote India only, so another Indian city is incompatible
+    assert f.classify_location(["Pune, India"], profile).eligibility == "incompatible"
+    assert f.classify_location(["Pune, India", "Bengaluru, India"], profile).eligibility == "confirmed"   # a Bengaluru option still counts
 
 
 @pytest.mark.parametrize("title,family,strength", [

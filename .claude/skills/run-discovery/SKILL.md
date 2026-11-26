@@ -67,7 +67,7 @@ Run `.\.venv\Scripts\python.exe -m discovery report --last` and `.\.venv\Scripts
 
 Indeed, Naukri and LinkedIn are restricted sources (policy in `config/restricted_sources.json`, rules in `CLAUDE.md` under "Restricted Job Board Execution Policy"). This Skill never runs, proposes to add, or silently includes them, and `/run-discovery` approval, a dry run, "run everything" or an earlier successful test is never permission to contact them. `run` rejects their names, `all` and wildcards.
 
-If the user separately asks for one of them (this Skill is never the trigger), follow the chat-approval workflow in `CLAUDE.md`: show the exact plan from `restricted-plan` with its plan code, stop, and run `restricted-collect --approve-plan <code>` only after a NEW user message saying `Run` for that one displayed plan. Never edit the policy file to enable a source. Importing collected data is a second, separate approval. Collected restricted jobs are never published to Google Sheets.
+If the user separately asks for one of them (this Skill is never the trigger), follow the chat-approval workflow in `CLAUDE.md`: show the exact plan from `restricted-plan` with its plan code, stop, and run `restricted-collect --approve-plan <code>` only after a NEW user message saying `Run` for that one displayed plan. Never edit the policy file to enable a source. Importing collected data is a second, separate approval (import plan code from `restricted-import ... --enable-for-this-run --dry-run`). Imported restricted jobs reach the sheets only if their provider's policy allows publication, and then only through an approved shortlist batch.
 
 ## Never
 

@@ -20,6 +20,8 @@ from discovery.adapters import jobspy_source as js
 
 REPO = Path(__file__).resolve().parent.parent
 SHIPPED_POLICY = REPO / "config" / "restricted_sources.json"
+# The mechanics tests use a frozen copy of the original policy, so an approved change of terms or limits does not change what they test.
+BASELINE_POLICY = REPO / "tests" / "fixtures" / "restricted_sources_baseline.json"
 
 
 @pytest.fixture(autouse=True)
@@ -38,7 +40,7 @@ def no_network(monkeypatch):
 
 
 def policy_file(tmp_path, enabled=("indeed", "naukri"), edit=None):
-    data = json.loads(SHIPPED_POLICY.read_text(encoding="utf-8"))
+    data = json.loads(BASELINE_POLICY.read_text(encoding="utf-8"))
     for name in enabled:
         data["sources"][name]["enabled"] = True
     if edit:
@@ -166,9 +168,11 @@ def test_all_three_restricted_sources_are_disabled_by_default():
             rp.build_plan(policies, [name])
     assert policies["indeed"].approved_locations == ("Bengaluru, Karnataka, India",)
     assert policies["naukri"].approved_locations == ("Bengaluru",)
-    for n in ("indeed", "naukri"):
-        assert policies[n].approved_search_terms == ("associate product manager", "business analyst")
-        assert (policies[n].max_searches_per_run, policies[n].max_results_per_search) == (2, 10)
+    # operator change 2026-11-26: the same 40 terms, 5 searches x 10 results per run, for every restricted provider
+    assert policies["indeed"].approved_search_terms == policies["naukri"].approved_search_terms == policies["linkedin"].approved_search_terms
+    assert len(policies["naukri"].approved_search_terms) == 40
+    for n in ("indeed", "naukri", "linkedin"):
+        assert (policies[n].max_searches_per_run, policies[n].max_results_per_search) == (5, 10)
         assert (policies[n].max_pagination_requests, policies[n].max_enrichment_requests) == (0, 0)
         assert policies[n].retries_after_restriction == 0 and not policies[n].allow_description_fetch
     for n in ("linkedin",):
@@ -197,7 +201,7 @@ def test_policy_loader_rejects_wildcards_over_ceiling_publication_and_vpn_off(tm
         lambda s: s["indeed"].update(approved_locations=["all"]),
         lambda s: s["indeed"].update(max_results_per_search=500),
         lambda s: s["indeed"].update(max_searches_per_run=99),
-        lambda s: s["indeed"].update(allow_sheets_publication=True),
+        lambda s: s["indeed"].update(allow_sheets_publication=True, allow_import=False),   # publication without import is refused
         lambda s: s["indeed"].update(requires_vpn=False),
         lambda s: s["indeed"].update(allow_description_fetch=True),
         lambda s: s["indeed"].update(retries_after_restriction=1),
@@ -760,12 +764,13 @@ def collect(policies, plan, auth, scrape, vpn=None):
 
 def test_shipped_linkedin_proposal_is_disabled_and_unauthorized():
     li = rp.load_policy(SHIPPED_POLICY)["linkedin"]
-    assert (li.approved_search_terms, li.approved_locations, li.country) == (("business analyst",), ("Bengaluru, India",), None)
+    assert (len(li.approved_search_terms), li.approved_locations, li.country) == (40, ("Bengaluru, India",), None)
+    # still disabled and still needs the operator's per-run attestation of the provider authorization (incl. VPN egress)
     assert not li.enabled and li.provider_authorization == "not_established" and not li.authorization_covers_vpn_egress
-    assert (li.max_searches_per_run, li.max_results_per_search) == (1, 5)
+    assert (li.max_searches_per_run, li.max_results_per_search) == (5, 10)
     assert (li.max_pagination_requests, li.max_enrichment_requests, li.retries_after_restriction) == (0, 0, 0)
-    assert not li.allow_description_fetch and not li.allow_import and not li.allow_sheets_publication and li.requires_vpn
-    assert (li.base_requests_per_search, li.request_budget) == (1, 1)
+    assert not li.allow_description_fetch and li.allow_import and li.allow_sheets_publication and li.requires_vpn   # operator 2026-11-26
+    assert (li.base_requests_per_search, li.request_budget) == (1, 5)
 
 
 def test_enabling_requires_established_authorization_that_covers_vpn_egress(tmp_path):
@@ -992,11 +997,17 @@ def test_maximum_runtime_stops_requests():
 
 def test_indeed_and_naukri_scopes_are_unchanged():
     p = rp.load_policy(SHIPPED_POLICY)
-    for n, loc in (("indeed", ("Bengaluru, Karnataka, India",)), ("naukri", ("Bengaluru",))):
-        x = p[n]
-        assert x.approved_locations == loc and x.approved_search_terms == ("associate product manager", "business analyst")
-        assert (x.max_searches_per_run, x.max_results_per_search, x.request_budget, x.base_requests_per_search) == (2, 10, 2, 1)
+    x = p["indeed"]
+    assert x.approved_locations == ("Bengaluru, Karnataka, India",) and len(x.approved_search_terms) == 40
+    assert (x.max_searches_per_run, x.max_results_per_search, x.request_budget, x.base_requests_per_search) == (5, 10, 5, 1)
+    # Naukri: 40 terms approved by the operator on 2026-11-26, still within the code's hard ceilings (5 searches, budget 5 per run)
+    n = p["naukri"]
+    assert n.approved_locations == ("Bengaluru",) and len(n.approved_search_terms) == 40 and "founder's office" in n.approved_search_terms
+    assert (n.max_searches_per_run, n.max_results_per_search, n.request_budget, n.base_requests_per_search, n.max_duration_seconds) == (5, 10, 5, 1, 300)
+    for x in (p["indeed"], n):
         assert x.provider_authorization == "operator_confirmed" and x.allow_import
+    # operator decision 2026-11-26: jobs from every restricted provider may be listed in the sheets on the same ranking rules
+    assert n.allow_sheets_publication and p["indeed"].allow_sheets_publication and p["linkedin"].allow_sheets_publication
 
 
 @pytest.mark.parametrize("source", ["linkedin"])
@@ -1610,3 +1621,61 @@ def test_historical_glassdoor_investigation_is_preserved_in_the_docs():
     guide = (REPO / "AB_Discovery_Engine_Implementation_Guide.md").read_text(encoding="utf-8")
     for needle in ("Glassdoor 403 diagnosis", "D-23", "Indeed, Naukri and LinkedIn"):
         assert needle in guide, needle
+
+
+def test_chat_approved_import_with_a_one_run_enable(tmp_path, conn, monkeypatch, capsys):
+    """Import approval in chat: a dry run with --enable-for-this-run prints a code bound to these exact snapshots; the file stays disabled."""
+    path_db = Path(conn.execute("PRAGMA database_list").fetchone()[2])
+    scrape = FakeScrape()
+    collect = argparse.Namespace(sources="indeed,naukri", search=None, results=None)
+    assert cli.cmd_restricted_collect(collect, console=FakeConsole(), vpn_check=VPN(), scrape=scrape, policy_path=policy_file(tmp_path),
+                                      snapshot_dir=tmp_path / "snap", sleep=lambda s: None, db_path=path_db) == 0
+    snap = str(next((tmp_path / "snap").glob("*.json")))
+    disabled = policy_file(tmp_path, enabled=())                                   # the shipped state: nothing enabled in the file
+    pend = tmp_path / "pending"
+
+    def ns(**k):
+        base = dict(snapshot=[snap], dry_run=False, enable_for_this_run=True, attest_provider_authorization=False, approve_plan=None, sources=None)
+        return argparse.Namespace(**{**base, **k})
+    assert cli.cmd_restricted_import(ns(enable_for_this_run=False, dry_run=True), policy_path=disabled, db_path=path_db) == 1   # file disabled
+    assert cli.cmd_restricted_import(ns(dry_run=True), policy_path=disabled, db_path=path_db, pending_dir=pend) == 0
+    code = re.search(r"IMPORT PLAN CODE: ([0-9a-f]{12})", capsys.readouterr().out).group(1)
+    assert count(conn, "jobs") == 0
+    assert cli.cmd_restricted_import(ns(approve_plan="0" * 12), policy_path=disabled, db_path=path_db, pending_dir=pend) == 4   # wrong code
+    no_tty = cli.cmd_restricted_import(ns(), console=FakeConsole(interactive=False), policy_path=disabled, db_path=path_db, pending_dir=pend)
+    assert no_tty == 3 and count(conn, "jobs") == 0                                # no code, no terminal: blocked
+    assert cli.cmd_restricted_import(ns(approve_plan=code), policy_path=disabled, db_path=path_db, pending_dir=pend,
+                                     backup_dir=tmp_path / "bk") == 0
+    assert count(conn, "jobs") == 6 and list((tmp_path / "bk").glob("*.db")) and len(scrape.calls) == 4
+    assert cli.cmd_restricted_import(ns(approve_plan=code), policy_path=disabled, db_path=path_db, pending_dir=pend) == 4   # single use
+    assert json.loads(Path(disabled).read_text(encoding="utf-8"))["sources"]["naukri"]["enabled"] is False
+
+
+def test_an_import_code_cannot_authorise_a_collection(tmp_path, conn, capsys):
+    path_db = Path(conn.execute("PRAGMA database_list").fetchone()[2])
+    scrape = FakeScrape()
+    assert cli.cmd_restricted_collect(argparse.Namespace(sources="naukri", search=None, results=None), console=FakeConsole(), vpn_check=VPN(),
+                                      scrape=scrape, policy_path=policy_file(tmp_path), snapshot_dir=tmp_path / "snap",
+                                      sleep=lambda s: None, db_path=path_db) == 0
+    snap = str(next((tmp_path / "snap").glob("*.json")))
+    disabled, pend = policy_file(tmp_path, enabled=()), tmp_path / "pending"
+    capsys.readouterr()
+    cli.cmd_restricted_import(argparse.Namespace(snapshot=[snap], dry_run=True, enable_for_this_run=True, attest_provider_authorization=False,
+                                                 approve_plan=None), policy_path=disabled, db_path=path_db, pending_dir=pend)
+    code = re.search(r"IMPORT PLAN CODE: ([0-9a-f]{12})", capsys.readouterr().out).group(1)
+    collect = argparse.Namespace(sources="naukri", search=None, results=None, enable_for_this_run=True, attest_provider_authorization=False,
+                                 approve_plan=code)
+    assert cli.cmd_restricted_collect(collect, vpn_check=VPN(), scrape=scrape, policy_path=disabled, snapshot_dir=tmp_path / "snap2",
+                                      sleep=lambda s: None, db_path=path_db, pending_dir=pend) == 4
+    assert len(scrape.calls) == 2
+
+
+
+def test_only_providers_allowed_by_policy_reach_the_shortlist(tmp_path, monkeypatch):
+    from discovery import shortlist as sm
+    allowed = policy_file(tmp_path, enabled=(), edit=lambda s: s["naukri"].update(allow_sheets_publication=True))
+    assert sm.publishable_restricted_sources(allowed) == {"jobspy_naukri"}
+    assert sm.publishable_restricted_sources(policy_file(tmp_path, enabled=())) == set()
+    broken = tmp_path / "broken.json"
+    broken.write_text("{not json", encoding="utf-8")
+    assert sm.publishable_restricted_sources(broken) == set()                     # unreadable policy: nothing restricted is listed

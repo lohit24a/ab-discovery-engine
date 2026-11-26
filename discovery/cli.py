@@ -677,37 +677,66 @@ def cmd_restricted_collect(args, console=None, vpn_check=None, scrape=None, poli
 
 
 def _configure_restricted_import(parser):
-    parser.add_argument("--snapshot", required=True, help="snapshot file written by restricted-collect")
+    parser.add_argument("--snapshot", required=True, action="append",
+                        help="snapshot file written by restricted-collect (repeatable: all are bound to one plan)")
     parser.add_argument("--dry-run", action="store_true", help="show the preview and expected database changes only")
+    parser.add_argument("--enable-for-this-run", action="store_true",
+                        help="enable the named source in memory for this one import (the policy file stays disabled). With --dry-run "
+                             "it also records the import plan for chat approval and prints its code")
+    parser.add_argument("--attest-provider-authorization", action="store_true",
+                        help="record that the operator states the provider authorization exists (sources marked not_established)")
+    parser.add_argument("--approve-plan", metavar="CODE",
+                        help="import exactly the plan the operator approved in chat, identified by the code the dry run printed")
 
 
-def cmd_restricted_import(args, console=None, policy_path=None, db_path=None, backup_dir=None) -> int:
-    """Phase B: no provider is contacted; needs its own interactive confirmation (not for --dry-run)."""
+def cmd_restricted_import(args, console=None, policy_path=None, db_path=None, backup_dir=None, pending_dir=None) -> int:
+    """Phase B: no provider is contacted. Needs its own approval: interactive in a terminal, or in chat with the plan code
+    that `--dry-run --enable-for-this-run` printed for exactly these snapshots."""
     from . import database, restricted_policy as rp
     from .adapters import jobspy_source as js
     from .schema import SCHEMA_VERSION, operable
 
+    paths = args.snapshot if isinstance(args.snapshot, list) else [args.snapshot]
     try:
-        snapshot = js.load_snapshot(args.snapshot)
-        policies = rp.load_policy(policy_path or rp.POLICY_PATH)
-        plan = rp.build_plan(policies, snapshot["sources"], action="import", extra=snapshot["records_sha256"])
+        snapshots = [js.load_snapshot(p) for p in paths]
+        sources = sorted({s for snap in snapshots for s in snap["sources"]})
+        args.sources = ",".join(sources)
+        override = _run_override(args)
+        extra = "|".join(snap["records_sha256"] for snap in snapshots)
+
+        def make_plan():
+            return rp.build_plan(rp.load_policy(policy_path or rp.POLICY_PATH, override), sources, action="import", extra=extra)
+        plan = make_plan()
         path_db = db_path or database.resolve_db_path(PROJECT_ROOT)
         if not path_db.is_file():
             raise rp.PolicyError("database not initialized; run: python -m discovery init-db")
         ro = database.connect(path_db, readonly=True)
         try:
-            print("\n".join(js.preview(ro, snapshot)))
+            for p, snap in zip(paths, snapshots):
+                print(f"== {Path(p).name}")
+                print("\n".join(js.preview(ro, snap)))
             version = database.get_schema_version(ro)
         finally:
             ro.close()
         if args.dry_run:
-            print("\nDRY RUN: no confirmation asked, nothing written.")
+            if override:
+                record = rp.save_pending(plan, override, directory=pending_dir)
+                flags = " --enable-for-this-run" + (" --attest-provider-authorization" if any(v.get("attest") for v in override.values()) else "")
+                snaps = " ".join(f'--snapshot "{p}"' for p in paths)
+                print(f"\nIMPORT PLAN CODE: {record['code']}  (valid {rp.PLAN_TTL_SECONDS // 60} minutes, single use; bound to these "
+                      f"{len(paths)} snapshot(s))")
+                print("Nothing was written. Waiting for the operator's explicit approval message in the chat.")
+                print(f"After approval: python -m discovery restricted-import {snaps}{flags} --approve-plan {record['code']}")
+            else:
+                print("\nDRY RUN: no confirmation asked, nothing written.")
             return 0
         if not operable(version):
             raise rp.PolicyError("database schema is out of date; back it up and run init-db first")
-        auth = rp.authorize_interactively(plan, policies, console=console)
-        policies = rp.load_policy(policy_path or rp.POLICY_PATH)
-        plan = rp.build_plan(policies, snapshot["sources"], action="import", extra=snapshot["records_sha256"])
+        if getattr(args, "approve_plan", None):
+            auth = rp.authorize_from_chat(plan, override, args.approve_plan, directory=pending_dir, vpn_check=lambda: None)
+        else:
+            auth = rp.authorize_interactively(plan, rp.load_policy(policy_path or rp.POLICY_PATH, override), console=console)
+        plan = make_plan()                                       # reload: a changed policy voids the authorization
         auth.begin(plan)
     except rp.NonInteractiveError as exc:
         print(f"[BLOCKED] {exc}")
@@ -722,17 +751,21 @@ def cmd_restricted_import(args, console=None, policy_path=None, db_path=None, ba
         backup = js.verified_backup(path_db, backup_dir)
         conn = database.connect(path_db)
         try:
-            counts = js.import_snapshot(conn, snapshot)
+            totals = [js.import_snapshot(conn, snap) for snap in snapshots]
         finally:
             conn.close()
     finally:
         auth.finish()
-    js.append_audit({"ts": database.utc_now(), "action": "import", "sources": snapshot["sources"],
-                     "snapshot": snapshot["records_sha256"][:16], "created": counts.jobs_created})
+    for snap, counts in zip(snapshots, totals):
+        js.append_audit({"ts": database.utc_now(), "action": "import", "sources": snap["sources"],
+                         "approval": "chat" if getattr(args, "approve_plan", None) else "terminal",
+                         "snapshot": snap["records_sha256"][:16], "created": counts.jobs_created})
     print(f"Verified backup: {backup.name}")
-    print(f"Imported: jobs created {counts.jobs_created}, attached to existing jobs {counts.attached_to_existing}, "
-          f"already seen {counts.already_seen}, companies created {counts.companies_created}, ambiguous skipped "
-          f"{counts.skipped_identity}. Nothing was published to Google Sheets.")
+    for p, counts in zip(paths, totals):
+        print(f"Imported {Path(p).name}: jobs created {counts.jobs_created}, attached to existing jobs {counts.attached_to_existing}, "
+              f"already seen {counts.already_seen}, companies created {counts.companies_created}, ambiguous skipped "
+              f"{counts.skipped_identity}.")
+    print("Nothing was published to Google Sheets.")
     return 0
 
 

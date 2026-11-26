@@ -117,10 +117,11 @@ def test_reversed_workday_pairs_stay_separate_and_both_remain_available(tmp_path
     pv = preview(path, cfg)
     for employer in ("fiserv", "rsm"):
         rows = pv["regression_cases"][employer]
-        assert len(rows) == 2 and {r["classification"] for r in rows} == {"confirmed_eligible", "needs_review"}
+        assert len(rows) == 2                                                     # both records stay separate and stored
         bengaluru = [r for r in rows if r["location_category"] == "bengaluru"][0]
         other = [r for r in rows if r["location_category"] == "india_other_city"][0]
-        assert bengaluru["classification"] == "confirmed_eligible" and other["classification"] == "needs_review"      # nothing excluded
+        # operator decision 2026-11-26 (Bengaluru or remote India only): the other-city twin is excluded by location, never merged
+        assert bengaluru["classification"] == "confirmed_eligible" and other["classification"] == "excluded"
 
 
 def test_unresolved_duplicates_are_kept_and_hinted_not_suppressed(tmp_path, cfg):

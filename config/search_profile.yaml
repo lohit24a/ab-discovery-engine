@@ -53,6 +53,13 @@ role_families:
       - "ai specialist"
       - "ai associate"
       - "ai analyst"
+      - "ai product specialist"      # added 2026-11-26 (operator)
+      - "ai product experience"
+      - "ai strategist"
+      - "agent strategist"
+      - "agent development"
+      - "ai solutions specialist"
+      - "ai data analyst"
     weak_aliases:
       - "implementation engineer"
       - "implementation specialist"
@@ -62,6 +69,15 @@ role_families:
       - "solutions consultant"
       - "customer success engineer"
       - "technical consultant"
+      - "product specialist"      # added 2026-11-26 (operator)
+      - "product experience specialist"
+      - "customer success manager"
+      - "technical customer success"
+      - "onboarding specialist"
+      - "implementation lead"
+      - "integration specialist"
+      - "solutions specialist"
+      - "solution consultant"
     corroborating_terms: [ai, "artificial intelligence", genai, "generative ai", llm, "machine learning", agent, agentic, copilot, automation]
     company_context_terms: ["artificial intelligence", "generative ai", llm, "machine learning", "ai-powered", "ai agents", "ai platform"]
     negative_title_terms: ["research scientist", "research engineer", "machine learning engineer", "ml engineer", "data scientist", "software engineer", backend, frontend, "full stack", devops, sre, "security engineer", recruiter, "account executive"]
@@ -84,6 +100,16 @@ role_families:
       - "founding associate"
       - "office of the ceo"
       - "ceo office"
+      - "founder's associate"      # added 2026-11-26 (operator)
+      - "founders' associate"
+      - "office of the founder"
+      - "office of the founders"
+      - "ceo's office"
+      - "product & strategy associate"
+      - "product and strategy associate"
+      - "ai & operations associate"
+      - "ai and operations associate"
+      - "founding generalist"
     weak_aliases:
       - "special projects"
       - "strategy associate"
@@ -94,6 +120,14 @@ role_families:
       - "program manager"
       - "growth associate"
       - generalist
+      - "strategic projects"      # added 2026-11-26 (operator)
+      - "strategy & ops associate"
+      - "strategy and ops associate"
+      - "s&o associate"
+      - "biz ops"
+      - "business ops"
+      - "program associate"
+      - "early generalist"
     corroborating_terms: [founder, founding, startup, ceo, "special projects", "0 to 1", "zero to one"]
     company_context_terms: []
     negative_title_terms: ["account executive", recruiter, "software engineer"]
@@ -116,6 +150,9 @@ role_families:
       - "gtm analyst"
       - "gtm associate"
       - "gtm specialist"
+      - "founding gtm"      # added 2026-11-26 (operator)
+      - "go-to-market associate"
+      - "gtm generalist"
     weak_aliases:
       - "revenue operations"
       - revops
@@ -124,6 +161,9 @@ role_families:
       - "growth analyst"
       - "growth manager"
       - "demand generation"
+      - "growth lead"      # added 2026-11-26 (operator)
+      - "growth generalist"
+      - "growth specialist"
     corroborating_terms: [automation, engineer, ai, data, tools, systems, workflow, gtm]
     company_context_terms: []
     negative_title_terms: ["account executive", sdr, bdr, "sales development representative", telesales, "field sales", recruiter]
@@ -142,6 +182,9 @@ role_families:
       - "solutions engineer"
       - "technical solutions"
       - "applied engineer"
+      - "solution engineer"      # added 2026-11-26 (operator)
+      - "customer solutions engineer"
+      - "forward deployed product manager"
     weak_aliases:
       - "forward deployment"      # Day 14 (operator-approved): a title variant, weak/contextual only; needs corroboration in the title to count as more than a review lead
       - "solutions architect"
@@ -151,6 +194,9 @@ role_families:
       - "sales engineer"
       - "pre-sales"
       - presales
+      - "engagement manager"      # added 2026-11-26 (operator)
+      - "delivery manager"
+      - "integrations engineer"
     corroborating_terms: [ai, software, technical, customer, deployment, integration, saas]
     company_context_terms: []
     negative_title_terms: ["account executive", recruiter, "support agent", "customer support"]
@@ -170,12 +216,19 @@ role_families:
       - "product associate"
       - "junior product manager"
       - "product manager trainee"
+      - "product manager intern"      # added 2026-11-26 (operator)
+      - "product management intern"
+      - "apm intern"
+      - "product intern"
+      - "product strategy associate"
     weak_aliases:
       - "product manager"
       - "program manager"
       - "business analyst"
       - "product owner"
-    corroborating_terms: [associate, junior, "entry level", "entry-level", graduate, trainee, apm, operations]
+      - "product specialist"      # added 2026-11-26 (operator)
+      - "product owner associate"
+    corroborating_terms: [associate, junior, "entry level", "entry-level", graduate, trainee, apm, operations, "intern", "internship", "fresher", "new grad", "0-2 years"]
     company_context_terms: []
     negative_title_terms: ["product marketing", "product designer", "product security", recruiter]
     responsibility_signals: ["product roadmap", "user research", "prioritization", "stakeholder", "requirements", "metrics", "experimentation"]
@@ -198,12 +251,19 @@ role_families:
       - "agent operations"
       - "ops automation"
       - rpa
+      - "ai operations associate"      # added 2026-11-26 (operator)
+      - "ai ops"
+      - "automation lead"
+      - "n8n"
+      - "zapier"
     weak_aliases:
       - "automation engineer"
       - "business systems analyst"
       - "business systems"
       - "internal tools"
       - "systems analyst"
+      - "operations automation"      # added 2026-11-26 (operator)
+      - "systems specialist"
     corroborating_terms: [ai, automation, workflow, operations, "no-code", internal, process]
     company_context_terms: []
     negative_title_terms: ["test automation", "qa automation", sdet, "network automation", devops, "quality assurance"]
@@ -222,6 +282,10 @@ role_families:
       - "finance business partner"
       - "business operations"
       - "finance associate"
+      - "business finance & analytics"      # added 2026-11-26 (operator)
+      - "business finance and analytics"
+      - "finance & strategy associate"
+      - "finance and strategy associate"
     weak_aliases:
       - "financial analyst"
       - "finance analyst"
@@ -229,6 +293,8 @@ role_families:
       - "operations analyst"
       - analyst
       - "finance manager"
+      - "revenue analyst"      # added 2026-11-26 (operator)
+      - "business analytics"
     corroborating_terms: [finance, business, strategy, operations, "fp&a", planning, revenue, startup]
     company_context_terms: []
     negative_title_terms: [audit, tax, "accounts payable", "accounts receivable", accountant, "chartered accountant", payroll, "credit analyst", "equity research", "investment banking"]
@@ -275,7 +341,7 @@ location:
   # Regions that contain India: remote limited to them is plausible, never confirmed.
   india_inclusive_regions: [apac, "asia pacific", "south asia", asia]
   # What to do with an India city that is not Bengaluru (Pune, Mumbai, ...): needs_review | incompatible.  OPERATOR DECISION.
-  other_india_cities: needs_review
+  other_india_cities: incompatible      # operator 2026-11-26: Bengaluru or remote India only
   # Extra foreign evidence on top of the built-in list. A foreign-only record is explicitly incompatible; an
   # India-headquartered company can still advertise foreign-only roles, so this judges the POSTING, never the company.
   foreign_markers: ["united states", usa, "u.s.", "us only", "us-based", "north america", uk, "united kingdom", england, london, canada, toronto, germany, berlin, france, paris, ireland, dublin, netherlands, amsterdam, spain, singapore, australia, sydney, "new zealand", japan, tokyo, china, "hong kong", "new york", "san francisco", "bay area", seattle, austin, boston, chicago, "los angeles", denver, atlanta, dallas, houston, miami, emea, europe, latam, "latin america", "north america", americas, brazil, mexico, colombia, argentina, chile, peru, nigeria, kenya, "south africa", egypt, israel, "tel aviv", dubai, uae, "saudi arabia", philippines, manila, indonesia, jakarta, malaysia, "kuala lumpur", vietnam, thailand, pakistan, bangladesh, "sri lanka", poland, romania, serbia, portugal, italy, sweden, norway, denmark, finland, belgium, switzerland, austria, "any state", nationwide, "us time zones", "est time zone", "pst time zone", alabama, alaska, arizona, arkansas, california, colorado, connecticut, delaware, florida, georgia, hawaii, idaho, illinois, indiana, iowa, kansas, kentucky, louisiana, maine, maryland, massachusetts, michigan, minnesota, mississippi, missouri, montana, nebraska, nevada, "new hampshire", "new jersey", "new mexico", "north carolina", "north dakota", ohio, oklahoma, oregon, pennsylvania, "rhode island", "south carolina", "south dakota", tennessee, texas, utah, vermont, virginia, washington, "west virginia", wisconsin, wyoming]
